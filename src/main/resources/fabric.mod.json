@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "id": "addon-template",
+  "id": "auto-exp",
   "version": "${version}",
-  "name": "Addon Template",
-  "description": "An addon template for Meteor Client addons.",
+  "name": "Auto EXP",
+  "description": "Automatically repairs armor using experience bottles.",
   "authors": [
-    "seasnail"
+    "tugcb054-star"
   ],
   "contact": {
-    "sources": "https://github.com/MeteorDevelopment/meteor-addon-template"
+    "sources": "https://github.com/tugcb054-star/auto-exp"
   },
   "icon": "assets/template/icon.png",
   "environment": "client",
