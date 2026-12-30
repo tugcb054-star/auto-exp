@@ -26,7 +26,7 @@ dependencies {
     // Fabric
     minecraft(libs.minecraft)
     add("modImplementation", libs.fabric.loader)
-
+mappings("net.fabricmc:yarn:1.21.11+build.3:v2")
     // Meteor
     add("modImplementation", libs.meteor.client)
 }
