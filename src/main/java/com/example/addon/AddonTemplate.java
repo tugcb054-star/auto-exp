@@ -23,6 +23,7 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new AutoExpModule());
         Modules.get().add(new AutoShopModule());
         Modules.get().add(new com.example.addon.modules.NoxiTotemModule());
+        Modules.get().add(new com.example.addon.modules.KingTotemModule());
         Hud.get().register(HudExample.INFO);
     }
 
