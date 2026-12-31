@@ -13,47 +13,67 @@ public class AutoShopModule extends Module {
     private static final int CONFIRM_SLOT = 24;
     private static final int REFILL_THRESHOLD = 10;
 
+    private static final int SHOP_WAIT = 8;
+    private static final int CONFIRM_WAIT = 4;
+    private static final int PURCHASE_WAIT = 12;
+    private static final int MAX_WAIT = 100;
+
     private enum Stage {
-        IDLE, OPEN_SHOP, WAIT_GEAR, CLICK_TOTEM, WAIT_CONFIRM,
-        CLICK_CONFIRM, WAIT_AFTER_PURCHASE
+        IDLE,
+        OPEN_SHOP,
+        WAIT_GEAR,
+        CLICK_TOTEM,
+        WAIT_CONFIRM,
+        CLICK_CONFIRM,
+        WAIT_PURCHASE
     }
 
     private Stage stage = Stage.IDLE;
     private int ticks;
     private int totemsBeforePurchase;
 
-    public AutoShopModule() {
-        super(AddonTemplate.CATEGORY, "auto-shop",
-            "Automatically refills Totems when fewer than 10 remain.");
-    }
-
-    @Override
-    public void onActivate() {
-        stage = Stage.IDLE;
-        ticks = 0;
-        setHideShopGui(true);
-    }
-
-    @Override
-    public void onDeactivate() {
-        setHideShopGui(false);
-        stage = Stage.IDLE;
-        ticks = 0;
-    }
-
     private static volatile boolean hideShopGui;
+
+    public AutoShopModule() {
+        super(
+            AddonTemplate.CATEGORY,
+            "auto-shop",
+            "Automatically buys Totems when inventory has fewer than 10."
+        );
+    }
 
     public static boolean shouldHideShopGui() {
         return hideShopGui;
     }
 
-    private static void setHideShopGui(boolean value) {
-        hideShopGui = value;
+    @Override
+    public void onActivate() {
+        reset();
+        hideShopGui = true;
+    }
+
+    @Override
+    public void onDeactivate() {
+        hideShopGui = false;
+        reset();
+    }
+
+    private void reset() {
+        stage = Stage.IDLE;
+        ticks = 0;
+        totemsBeforePurchase = 0;
+    }
+
+    private void next(Stage next) {
+        stage = next;
+        ticks = 0;
     }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null || mc.getNetworkHandler() == null) {
+        if (mc.player == null
+            || mc.world == null
+            || mc.getNetworkHandler() == null) {
             return;
         }
 
@@ -62,70 +82,72 @@ public class AutoShopModule extends Module {
         switch (stage) {
             case IDLE -> {
                 if (countTotems() < REFILL_THRESHOLD) {
-                    stage = Stage.OPEN_SHOP;
-                    ticks = 0;
+                    next(Stage.OPEN_SHOP);
                 }
             }
 
             case OPEN_SHOP -> {
                 mc.getNetworkHandler().sendChatCommand("shop open gear");
-                stage = Stage.WAIT_GEAR;
-                ticks = 0;
+                next(Stage.WAIT_GEAR);
             }
 
             case WAIT_GEAR -> {
-                if (hasServerMenu() && ticks >= 8) {
-                    stage = Stage.CLICK_TOTEM;
-                    ticks = 0;
-                } else if (ticks > 100) {
-                    returnToIdle();
+                if (hasServerMenu() && ticks >= SHOP_WAIT) {
+                    next(Stage.CLICK_TOTEM);
+                } else if (ticks > MAX_WAIT) {
+                    next(Stage.IDLE);
                 }
             }
 
             case CLICK_TOTEM -> {
                 if (!hasServerMenu() || !clickSlot(TOTEM_SLOT)) {
-                    returnToIdle();
+                    next(Stage.IDLE);
                     return;
                 }
-                stage = Stage.WAIT_CONFIRM;
-                ticks = 0;
+
+                next(Stage.WAIT_CONFIRM);
             }
 
             case WAIT_CONFIRM -> {
-                // The server may update the same ScreenHandler without changing syncId.
-                if (hasServerMenu() && ticks >= 4) {
-                    stage = Stage.CLICK_CONFIRM;
-                    ticks = 0;
+                if (hasServerMenu() && ticks >= CONFIRM_WAIT) {
+                    next(Stage.CLICK_CONFIRM);
                 } else if (ticks > 60) {
-                    returnToIdle();
+                    next(Stage.IDLE);
                 }
             }
 
             case CLICK_CONFIRM -> {
-                if (!hasServerMenu() || !clickSlot(CONFIRM_SLOT)) {
-                    returnToIdle();
+                if (!hasServerMenu()) {
+                    next(Stage.IDLE);
                     return;
                 }
+
+                // Save count BEFORE clicking to detect successful purchase.
                 totemsBeforePurchase = countTotems();
-                stage = Stage.WAIT_AFTER_PURCHASE;
-                ticks = 0;
+
+                if (!clickSlot(CONFIRM_SLOT)) {
+                    next(Stage.IDLE);
+                    return;
+                }
+
+                next(Stage.WAIT_PURCHASE);
             }
 
-            case WAIT_AFTER_PURCHASE -> {
-                if (ticks >= 12) {
-                    int currentTotems = countTotems();
+            case WAIT_PURCHASE -> {
+                if (ticks < PURCHASE_WAIT) return;
 
+                int currentTotems = countTotems();
+
+                if (currentTotems > totemsBeforePurchase) {
                     if (isInventoryFull()) {
                         closeShopIfOpen();
-                        returnToIdle();
-                    } else if (currentTotems > totemsBeforePurchase) {
-                        // Reopen Gear for the next purchase cycle; module stays enabled.
-                        stage = Stage.OPEN_SHOP;
-                        ticks = 0;
-                    } else if (ticks > 80 || !hasServerMenu()) {
-                        // Avoid repeatedly clicking if the server rejected the purchase.
-                        returnToIdle();
+                        next(Stage.IDLE);
+                    } else {
+                        // Continue buying until the inventory is full.
+                        next(Stage.OPEN_SHOP);
                     }
+                } else if (ticks > 80 || !hasServerMenu()) {
+                    next(Stage.IDLE);
                 }
             }
         }
@@ -133,40 +155,56 @@ public class AutoShopModule extends Module {
 
     private boolean hasServerMenu() {
         return mc.player != null
-            && mc.player.currentScreenHandler != mc.player.playerScreenHandler;
+            && mc.player.currentScreenHandler
+                != mc.player.playerScreenHandler;
     }
 
     private boolean clickSlot(int slot) {
-        if (!hasServerMenu() || mc.interactionManager == null) return false;
+        if (!hasServerMenu() || mc.interactionManager == null) {
+            return false;
+        }
 
         ScreenHandler handler = mc.player.currentScreenHandler;
-        if (slot < 0 || slot >= handler.slots.size()) return false;
+
+        if (slot < 0 || slot >= handler.slots.size()) {
+            return false;
+        }
 
         mc.interactionManager.clickSlot(
-            handler.syncId, slot, 0, SlotActionType.PICKUP, mc.player
+            handler.syncId,
+            slot,
+            0,
+            SlotActionType.PICKUP,
+            mc.player
         );
+
         return true;
     }
 
     private int countTotems() {
+        if (mc.player == null) return 0;
+
         int count = 0;
+
         for (int i = 0; i < mc.player.getInventory().size(); i++) {
             var stack = mc.player.getInventory().getStack(i);
-            if (stack.isOf(Items.TOTEM_OF_UNDYING)) count += stack.getCount();
+
+            if (stack.isOf(Items.TOTEM_OF_UNDYING)) {
+                count += stack.getCount();
+            }
         }
+
         return count;
     }
 
     private boolean isInventoryFull() {
-        return mc.player.getInventory().getEmptySlot() == -1;
+        return mc.player != null
+            && mc.player.getInventory().getEmptySlot() == -1;
     }
 
     private void closeShopIfOpen() {
-        if (hasServerMenu()) mc.player.closeHandledScreen();
-    }
-
-    private void returnToIdle() {
-        stage = Stage.IDLE;
-        ticks = 0;
+        if (hasServerMenu()) {
+            mc.player.closeHandledScreen();
+        }
     }
 }
