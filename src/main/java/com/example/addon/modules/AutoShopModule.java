@@ -300,10 +300,19 @@ public class AutoShopModule extends Module {
         }
         return false;
     }
+    public void buyTotemNow(int amount) {
+    if (mc.player == null || !isActive() || amount <= 0) return;
+    if (!onKingMC() || !canShop()) return;
 
+    if (order != null && order.type == ShopItem.Totem) return;
+    if (queue.stream().anyMatch(o -> o.type == ShopItem.Totem)) return;
+
+    queue.addFirst(new Order(ShopItem.Totem, amount));
+    }
     private void disableAuto() {
         for (Config c : configs) c.auto.set(false);
     }
+    
 
     @Override
     public String getInfoString() {
