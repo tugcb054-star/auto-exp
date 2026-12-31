@@ -290,7 +290,7 @@ public class AutoShopModule extends Module {
         return true;
     }
 
-    private boolean inHubOrLogin() {
+    public boolean inHubOrLogin() {
         var board = mc.world.getScoreboard();
         var sidebar = board.getObjectiveForSlot(ScoreboardDisplaySlot.SIDEBAR);
         if (sidebar == null) return false;
