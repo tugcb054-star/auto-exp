@@ -22,8 +22,7 @@ public class AddonTemplate extends MeteorAddon {
         LOG.info("Initializing Auto EXP Addon");
         Modules.get().add(new AutoExpModule());
         Modules.get().add(new AutoShopModule());
-        Modules.get().add(new com.example.addon.modules.NoxiTotemModule());
-        Modules.get().add(new com.example.addon.modules.KingTotemModule());
+        Modules.get().add(new com.example.addon.modules.FullTrapModule());
         Hud.get().register(HudExample.INFO);
     }
 
