@@ -24,6 +24,7 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new AutoShopModule());
         Modules.get().add(new com.example.addon.modules.FullTrapModule());
         Modules.get().add(new com.example.addon.modules.PearlPhaseModule());
+        Modules.get().add(new com.example.addon.modules.CryAutoModule());
         Hud.get().register(HudExample.INFO);
     }
 
