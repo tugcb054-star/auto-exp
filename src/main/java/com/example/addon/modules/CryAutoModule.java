@@ -48,6 +48,10 @@ public class CryAutoModule extends Module {
         .name("base-place").description("Tự đặt obsidian làm đế khi không có chỗ.")
         .defaultValue(true).build());
 
+    private final Setting<Boolean> antiSuicide = sg.add(new BoolSetting.Builder()
+        .name("anti-suicide").description("Không nổ crystal có thể giết mình.")
+        .defaultValue(true).build());
+
     private int timer;
 
     public CryAutoModule() {
@@ -135,7 +139,8 @@ public class CryAutoModule extends Module {
     // Damage lớn nhất lên địch; 0 nếu yếu quá hoặc nguy hiểm cho mình
     private double score(Vec3d crystal, List<? extends PlayerEntity> targets) {
         double self = DamageUtils.crystalDamage(mc.player, crystal);
-        if (self > maxSelf.get() || self >= mc.player.getHealth() + mc.player.getAbsorptionAmount() - 2) return 0;
+        if (self > maxSelf.get()) return 0;
+        if (antiSuicide.get() && self >= mc.player.getHealth() + mc.player.getAbsorptionAmount() - 2) return 0;
         double best = 0;
         for (PlayerEntity target : targets) {
             // Dời vụ nổ ngược hướng chạy, tương đương địch đã đi thêm vài tick
