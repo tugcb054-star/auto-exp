@@ -249,6 +249,34 @@ public class AutoShopModule extends Module {
         } else openShop();
     }
 
+    // Cho king-totem gọi mua totem, được ưu tiên
+    public void buyTotemNow(int amount) {
+        if (!isActive() || mc.player == null || !onKingMC() || !canShop()) return;
+        if (order != null && order.type == ShopItem.Totem) return;
+        if (queue.stream().anyMatch(o -> o.type == ShopItem.Totem)) return;
+        long now = System.currentTimeMillis();
+        int i = ShopItem.Totem.ordinal();
+        if (now - lastAuto[i] < 2000) return;
+        lastAuto[i] = now;
+        queue.addFirst(new Order(ShopItem.Totem, Math.min(amount, 36)));
+    }
+
+    public boolean isBusy() {
+        return isActive() && (state != State.IDLE || !queue.isEmpty());
+    }
+
+    // Cho auto-kit gọi mua; trả về false nếu shop không bán món này hoặc chưa mua được
+    public boolean buyNow(Item item, int missing) {
+        if (!isActive() || mc.player == null || !onKingMC() || !canShop()) return false;
+        for (ShopItem type : ShopItem.values()) {
+            if (type.item != item) continue;
+            int amount = type == ShopItem.Totem ? missing : (missing + item.getMaxCount() - 1) / item.getMaxCount();
+            queue.add(new Order(type, Math.min(amount, 36)));
+            return true;
+        }
+        return false;
+    }
+
     private void enqueue(ShopItem type) {
         if (mc.player == null || !onKingMC()) {
             warning("Chỉ hoạt động khi vào bằng kingmc.vn hoặc java.kingmc.vn.");
@@ -300,19 +328,10 @@ public class AutoShopModule extends Module {
         }
         return false;
     }
-    public void buyTotemNow(int amount) {
-    if (mc.player == null || !isActive() || amount <= 0) return;
-    if (!onKingMC() || !canShop()) return;
 
-    if (order != null && order.type == ShopItem.Totem) return;
-    if (queue.stream().anyMatch(o -> o.type == ShopItem.Totem)) return;
-
-    queue.addFirst(new Order(ShopItem.Totem, amount));
-    }
     private void disableAuto() {
         for (Config c : configs) c.auto.set(false);
     }
-    
 
     @Override
     public String getInfoString() {
